@@ -1,212 +1,160 @@
-# Preprocessing and Feature Engineering
+# Preprocessing & Feature Engineering  
+### Transforming Raw Flow Data into a Machine-Learning-Ready Feature Matrix
 
-This page describes the full preprocessing and feature engineering pipeline used to prepare the CICIDS2018 dataset for machine learning. The steps documented here ensure the dataset is clean, consistent, and fully numeric before model training begins.
+This page documents the complete preprocessing and feature engineering workflow used in the Unified Network Threat Detection System. The CICIDS2018 dataset contains rich flow-level metadata, but the raw CSV files require extensive cleaning and normalization before being suitable for model training. The steps below reflect the **actual implementation** in the project’s preprocessing and training notebooks.
 
----
-
-## Overview
-
-The raw CICIDS2018 CSV files contain inconsistent formatting, mixed data types, missing values, and feature variations between days.  
-The preprocessing pipeline addresses these issues through:
-
-- Column name normalization  
-- Numeric type conversion  
-- Handling of missing and infinite values  
-- Label and protocol encoding  
-- Ensuring feature consistency across all days  
-- Constructing training and testing datasets  
-- Scaling the final feature matrix  
-
-This page walks through each step in the order they occur in the pipeline.
+The goals of this stage are to:  
+- Standardize column names  
+- Ensure all features are numeric  
+- Remove invalid or uninformative columns  
+- Repair missing and infinite values  
+- Encode categorical fields  
+- Reduce class imbalance  
+- Produce clean, consistent feature matrices for ML
 
 ---
 
-## 1. Loading All Dataset Files
+## 1. Column Normalization
 
-Each CSV file is loaded into a dictionary for flexible processing. This structure allows each day to be cleaned individually before being combined.
+The raw CICIDS2018 files contain inconsistent naming conventions such as mixed case, trailing whitespace, and spaces within names. All column names are normalized to lowercase with underscores.
 
-    import pandas as pd
-    import os
+    df.columns = df.columns.str.strip().str.lower().str.replace(' ', '_')
 
-    base_path = "/content/drive/MyDrive/csv"
-    dfs = {}
-
-    for file in os.listdir(base_path):
-        if file.endswith(".csv"):
-            dfs[file] = pd.read_csv(os.path.join(base_path, file))
-
-Benefits of this approach:
-
-- Problems in one file do not interfere with others  
-- Per-day validation and cleaning  
-- The training and testing sets can be assembled cleanly  
+This ensures consistent reference across all dataset days and simplifies downstream processing.
 
 ---
 
-## 2. Column Name Normalization
+## 2. Identifying and Protecting Non-Numeric Columns
 
-The raw CSV files contain inconsistent casing, spacing, and symbol usage.
+Some fields (e.g., `label`, `protocol`, `timestamp`) should **not** be numerically converted until specifically encoded.
 
-Normalization:
+    non_numeric = ['label', 'label_str', 'protocol', 'day', 'timestamp']
 
-    df.columns = (
-        df.columns
-            .str.strip()
-            .str.lower()
-            .str.replace(' ', '_')
-    )
-
-Examples:
-
-| Raw Name        | Normalized     |
-|-----------------|----------------|
-| Flow Duration   | flow_duration  |
-| Bwd PSH Flags   | bwd_psh_flags  |
-| Fwd Pkts/s      | fwd_pkts/s     |
-
-Normalizing names ensures downstream scripts function correctly.
+All other columns are candidates for numeric enforcement.
 
 ---
 
-## 3. Converting All Features to Numeric
+## 3. Converting Feature Columns to Numeric
 
-Many columns contain mixed data types, string artifacts, or whitespace.  
-To ensure the dataset is fully numeric:
-
-    safe = ['label', 'protocol']
+Many CICIDS2018 fields include stray characters, padded whitespace, string digits, or invalid entries. Every feature column (other than protected ones) is converted using safe coercion:
 
     for c in df.columns:
-        if c not in safe:
-            df[c] = pd.to_numeric(df[c], errors='coerce')
+        if c not in non_numeric:
+            df[c] = pd.to_numeric(df[c].astype(str).str.strip(), errors='coerce')
 
-Any invalid entries are converted to NaN.
-
-Common causes of conversion failures include:
-
-- String versions of numbers  
-- Trailing characters  
-- Values like "Infinity", "NaN", or "Nan"  
-- Empty string fields  
+Any value that cannot be interpreted as a number becomes `NaN`, which is repaired in later steps.
 
 ---
 
-## 4. Handling Missing and Infinite Values
+## 4. Dropping the Timestamp Column
 
-After numeric conversion, each column may contain:
+Timestamps can create leakage because models may learn to “recognize” specific time patterns rather than attack behaviors. To prevent memorization and ensure fair generalization, the timestamp column is removed:
 
-- NaN values  
-- Positive or negative infinity  
+    if 'timestamp' in df.columns:
+        df = df.drop(columns=['timestamp'])
 
-These are replaced with NaN and then filled:
+---
+
+## 5. Removing Constant or Uninformative Columns
+
+Some columns in the dataset contain the same value for every row (often all zeros). These provide no meaningful signal to the model and are dropped.
+
+    zero_cols = [c for c in df.columns if df[c].nunique() == 1]
+    df = df.drop(columns=zero_cols)
+
+Removing constant columns reduces dimensionality and avoids unnecessary noise in the feature set.
+
+---
+
+## 6. Handling Missing and Infinite Values
+
+Flow-derived metrics can produce infinite values (e.g., byte rates dividing by zero). These are replaced with `NaN`, then all missing values are filled with median numeric values:
 
     df.replace([np.inf, -np.inf], np.nan, inplace=True)
     df.fillna(df.median(numeric_only=True), inplace=True)
 
-Median filling is used because it:
-
-- Is robust to outliers  
-- Performs better on skewed data  
-- Produces stable feature distributions  
+Median imputation works well for skewed traffic distributions and avoids distorting typical flow behavior.
 
 ---
 
-## 5. Label and Protocol Encoding
+## 7. Label Encoding
 
-### Encoding Labels
+The dataset originally stores labels as strings (e.g., *DoS Hulk*, *FTP-BruteForce*). To support supervised learning, labels are mapped to integer category codes using a consistent encoder:
 
-Labels such as:
+    df['label_str'] = df['label'].astype(str)
+    df['label'] = label_encoder.fit_transform(df['label_str'])
 
-- BENIGN  
-- DoS Hulk  
-- Bot  
-- SSH-BruteForce  
+The label encoder is preserved and exported for inference-time decoding.
 
-are encoded as numeric categories:
+---
 
-    df['label'] = df['label'].astype('category').cat.codes
+## 8. Protocol Conversion
 
-### Encoding Protocol
-
-The protocol column is converted to numeric:
+Protocol IDs appear as numeric strings and must be converted safely:
 
     df['protocol'] = pd.to_numeric(df['protocol'], errors='coerce')
 
-This ensures all features are numeric before scaling and modeling.
+This guarantees compatibility with the scaler and classifier.
 
 ---
 
-## 6. Ensuring Feature Consistency Across All Days
+## 9. Reducing Class Imbalance by Dropping Extremely Rare Classes
 
-Because the raw dataset varies between CSV files, each cleaned file is checked for:
+Some attack categories in CICIDS2018 appear fewer than a few dozen times. These classes destabilize the classifier and produce unreliable decision boundaries. The project removes a small number of the rarest classes based on label frequency:
 
-- Matching column sets  
-- Matching column order  
-- Fully numeric features except label  
+    drop_labels = label_counts.head(4).index.tolist()
+    df = df[~df['label'].isin(drop_labels)]
 
-If extra or missing columns are found, they are logged and aligned across all files.  
-This prevents feature mismatch errors during model training.
+While SMOTE provides balancing for remaining classes, removing statistically insignificant labels prevents overfitting to noise.
 
 ---
 
-## 7. Train and Test Dataset Construction
+## 10. Creating the Final Feature Matrix
 
-After all days are cleaned, the training and testing datasets are assembled.
+After cleaning, the following steps prepare the final **X** (features) and **y** (labels):
 
-### Training Set
+- Drop `label`, `timestamp`, and other non-feature columns  
+- Apply numeric conversion on all remaining fields  
+- Replace any remaining anomalies  
+- Store the feature list for reproducibility  
 
-    train_days = [
-        '02-14-2018.csv',
-        '02-15-2018.csv',
-        '02-16-2018.csv',
-        '02-21-2018.csv',
-        '02-22-2018.csv'
-    ]
+    cols_to_drop = ['label', 'label_str', 'timestamp', 
+                    'flow_id', 'src_ip', 'dst_ip', 
+                    'source_ip', 'destination_ip']
 
-    train_df = pd.concat([dfs[d] for d in train_days], ignore_index=True)
-
-### Testing Set
-
-    test_days = [
-        '02-28-2018.csv',
-        '03-01-2018.csv',
-        '03-02-2018.csv'
-    ]
-
-    test_df = pd.concat([dfs[d] for d in test_days], ignore_index=True)
-
-The final training dataset contains approximately 5.2 million flows.
+    X = df.drop(columns=cols_to_drop, errors='ignore')
+    y = df['label']
 
 ---
 
-## 8. Feature Scaling
+## 11. Feature Scaling
 
-Scaling ensures each feature contributes proportionally to the model.  
-Standardization is used:
-
-    from sklearn.preprocessing import StandardScaler
+To prevent features with large numeric ranges from dominating the model, the project applies **standardization**:
 
     scaler = StandardScaler()
-    X_train_scaled = scaler.fit_transform(train_df.drop('label', axis=1))
-    X_test_scaled  = scaler.transform(test_df.drop('label', axis=1))
+    X_scaled = scaler.fit_transform(X)
 
-Standardization provides:
-
-- Mean of 0  
-- Standard deviation of 1  
-- Improved model convergence  
-- Reduced dominance of high-range features  
+This results in a centered feature distribution with unit variance—crucial for models like Logistic Regression and beneficial for Random Forest.
 
 ---
 
-## Summary
+## 12. Summary of Preprocessing Outputs
 
-This preprocessing pipeline ensures that:
+After all steps, the system produces:
 
-- All features are numeric and standardized  
-- Labels are encoded  
-- Each day in the dataset is aligned and consistent  
-- The resulting training and testing sets are clean and reliable  
+- **Cleaned dataframes** with uniform structure  
+- **Fully numeric feature matrices** suitable for ML  
+- **Label-encoded target vectors**  
+- **A stored label encoder** for decoding predictions  
+- **Consistent feature naming across all dataset days**  
+- **Reduced noise** from constant columns and corrupted values  
+- **Balanced class distribution** ready for model tuning  
 
-The next page describes the machine learning model development process, including model selection, training, tuning, and evaluation.
+These outputs serve as the foundation for the model development stage, where stratified sampling, SMOTE balancing, and hyperparameter tuning are applied.
 
 ---
+
+## Next Step
+
+Continue to **Model Development** to see how the cleaned dataset is used to train and evaluate multiclass classifiers with optimized performance.
+
