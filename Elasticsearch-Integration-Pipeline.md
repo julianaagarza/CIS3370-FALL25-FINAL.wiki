@@ -3,21 +3,6 @@
 ## 1. Architecture Overview
 The system utilizes a custom **Python Ingestion Script** (Data Shipper) rather than a traditional Logstash pipeline. This decision was made to allow for real-time model inference *before* indexing. The script acts as a bridge between the raw network data and the visualization engine.
 
-### Data Flow Diagram
-```mermaid
-sequenceDiagram
-    participant Python as Inference Script
-    participant Model as Random Forest (.pkl)
-    participant ES as Elasticsearch
-    participant Kibana as Kibana
-
-    Python->>Model: 1. Input Flow Features
-    Model-->>Python: 2. Return Prediction (Label + Confidence)
-    Python->>Python: 3. Construct JSON Document
-    Python->>ES: 4. POST /ids-traffic-live/_doc
-    ES-->>Python: 5. 201 Created (ACK)
-    Kibana->>ES: 6. GET /ids-traffic-live/_search
-```
 ---
 
 * Design Decision: Python Shipper vs. Logstash 
