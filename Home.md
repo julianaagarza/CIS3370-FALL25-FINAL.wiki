@@ -27,9 +27,8 @@ This project implements a machine learning based IDS designed to detect maliciou
 
 - End-to-end preprocessing  
 - Feature engineering  
-- Model training with Random Forest or XGBoost  
-- SHAP explainability for model interpretation  
-- Export of predictions and explanations to Elasticsearch  
+- Model training with Random Forest and Logistic Regression 
+- Python scripts that ship our JSON logs to ElasticSearch while also simulating a real-time IDS
 - Visualization of results in Kibana  
 
 The aim is to build an interpretable and effective detection system capable of identifying malicious flows and explaining why each prediction was made.
@@ -75,9 +74,6 @@ Full explanation of the preprocessing pipeline, including column normalization, 
 
 ### Model Development
 Model selection, hyperparameter tuning, training, evaluation metrics, and confusion matrix details.
-
-### Feature Selection and Explainability
-Permutation importance workflow and SHAP explainability for understanding model behavior.
 
 ### Elasticsearch Integration
 Steps for exporting predictions to Elasticsearch and verifying indexed data.
