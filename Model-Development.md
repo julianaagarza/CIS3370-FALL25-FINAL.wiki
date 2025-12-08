@@ -39,7 +39,7 @@ We trained two distinct models to evaluate the trade-off between complexity and 
 * **Pros:** Fast training, highly interpretable coefficients.
 * **Cons:** Assumes linear relationships between features.
 
-### B. Champion: Random Forest (Tuned)
+### B. Random Forest (Tuned)
 * **Tuning Method:** `RandomizedSearchCV`
 * **Configuration:** 3-Fold Cross-Validation with 5 candidate parameter settings.
 * **Why Random Forest?** It creates a "Forest" of decision trees, allowing it to capture non-linear complex relationships in flow duration and packet variance that linear models might miss.
