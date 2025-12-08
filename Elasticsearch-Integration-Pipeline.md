@@ -37,6 +37,7 @@ The ingestion script is the engine of the live simulation. It performs the follo
   "confidence": 0.998,
   "is_malicious": 1
 }
+```
 
 # Key Field Descriptions
 * timestamp: the time of ingestion
