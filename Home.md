@@ -1,105 +1,115 @@
-# Project Overview
+# Unified Network Threat Detection System  
+### Real-Time Multiclass Classification with Machine Learning and ELK Stack
 
-This Wiki contains the full documentation for the Machine Learning Intrusion Detection System (IDS) built using the CICIDS2018 dataset. It explains the data preprocessing pipeline, feature engineering process, model development, explainability methodology, Elasticsearch integration, and Kibana visualization.
+This project implements a complete network intrusion detection workflow built around the **CICIDS2018** dataset. The system ingests raw flow-based network telemetry, transforms it through a structured preprocessing and feature-engineering pipeline, and applies a tuned machine learning classifier to identify multiple categories of malicious activity. Final predictions and metadata are exported into **Elasticsearch**, where a customized **Kibana dashboard** provides real-time visualization for analysts.
 
-This documentation expands on the general overview in the README by providing detailed, step-by-step explanations of each major component in the project.
-
----
-
-## Contents
-
-- Introduction
-- Dataset Overview
-- Environment Setup
-- Preprocessing and Feature Engineering
-- Model Development
-- Feature Selection and Explainability
-- Elasticsearch Integration
-- Kibana Dashboard Guide
-- Final Results and Evaluation
-- Appendix and References
+The goal of this project is to demonstrate a modern, end-to-end threat detection pipeline suitable for environments where traffic is encrypted or where traditional signature-based firewalls fail to detect subtle behavioral anomalies.
 
 ---
 
-## Introduction
+## Project Objectives
 
-This project implements a machine learning based IDS designed to detect malicious encrypted network traffic. It includes:
-
-- End-to-end preprocessing  
-- Feature engineering  
-- Model training with Random Forest and Logistic Regression 
-- Python scripts that ship our JSON logs to ElasticSearch while also simulating a real-time IDS
-- Visualization of results in Kibana  
-
-The aim is to build an interpretable and effective detection system capable of identifying malicious flows and explaining why each prediction was made.
-
----
-
-## Dataset Summary
-
-The project uses selected labeled CSV files from the CICIDS2018 dataset.
-
-Training dataset:
-
-- 02-14-2018  
-- 02-15-2018  
-- 02-16-2018  
-- 02-21-2018  
-- 02-22-2018  
-
-Testing and evaluation dataset:
-
-- 02-28-2018  
-- 03-01-2018  
-- 03-02-2018  
-
-Each file contains approximately 80 flow-based numeric features along with labels for benign and malicious traffic.
-
-More detail is provided in the Dataset Overview page.
+- Build a centralized detection system capable of identifying **multiple attack families**, not just binary “benign vs malicious.”
+- Develop a reliable preprocessing and feature standardization workflow for handling the complexities of the CICIDS2018 dataset.
+- Train, tune, and evaluate machine learning models capable of identifying structured attack behaviors from flow-based metadata.
+- Export enriched predictions and metadata into an Elasticsearch index for downstream SOC analysis.
+- Construct a Kibana dashboard that provides:
+  - Attack classification results  
+  - Traffic distribution patterns  
+  - Model confidence levels  
+  - Visual summaries for SOC investigation workflows  
 
 ---
 
-## Documentation Map
+## System Architecture Overview
 
-Below is an outline of the Wiki pages and what each one covers.
+The full detection pipeline consists of four integrated stages:
 
-### Environment Setup
-Instructions for preparing the Colab environment, installing dependencies, and preparing the dataset.
+1. **Data Acquisition & Verification**  
+   Daily flow-based CSV files from CICIDS2018 are loaded, validated for structural consistency, and prepared for preprocessing.
 
-### Dataset Overview
-Descriptions of the selected days, label distribution, and known issues with the raw dataset.
+2. **Preprocessing & Feature Engineering**  
+   Column normalization, numeric conversion, missing value repair, class balancing, and feature scaling ensure the dataset is clean and ML-ready.
 
-### Preprocessing and Feature Engineering
-Full explanation of the preprocessing pipeline, including column normalization, numeric conversion, NaN handling, and scaling.
+3. **Model Development & Evaluation**  
+   A supervised multiclass model is trained using stratified sampling, SMOTE balancing, and hyperparameter tuning. Performance is measured using accuracy, macro/weighted F1, ROC-AUC, and confusion matrices.
 
-### Model Development
-Model selection, hyperparameter tuning, training, evaluation metrics, and confusion matrix details.
-
-### Elasticsearch Integration
-Steps for exporting predictions to Elasticsearch and verifying indexed data.
-
-### Kibana Dashboard Guide
-Instructions for how the dashboard is structured, including alerts, distributions, SHAP panels, and time-series views.
-
-### Final Results and Evaluation
-Summaries of performance results, SHAP insights, limitations, and conclusions.
-
-### Appendix
-Reference materials, supporting diagrams, definitions, and additional documentation.
+4. **Elasticsearch + Kibana Integration**  
+   Final predictions, flow context, and model metadata are indexed in Elasticsearch. Kibana provides the analysis layer, allowing interactive dashboards and time-series exploration.
 
 ---
 
-## Team Members
+## Dataset Summary (CICIDS2018)
 
-- Sarah Steadham  
-- Juliana Garza  
+This project uses selected days from the CICIDS2018 dataset. These days are grouped into:
+
+- **Training days:**  
+  02-14-2018, 02-15-2018, 02-16-2018, 02-21-2018, 02-22-2018
+
+- **Testing days:**  
+  02-28-2018, 03-01-2018, 03-02-2018
+
+Each dataset file contains approximately 80 flow-based features, including:
+
+- packet counts  
+- byte rates  
+- timing intervals  
+- packet flags  
+- flow behavior statistics  
+
+This structure allows detection of many different attack vectors—even without payload inspection.
 
 ---
 
-## How to Use This Wiki
+## Machine Learning Detection Capabilities
 
-You may read the pages in order or jump directly to any section you need.  
-Each page documents a specific part of the pipeline and is designed to stand alone, while still contributing to the complete end-to-end workflow.
+After preprocessing and class consolidation, the system performs **multiclass classification** across several behavioral categories such as:
+
+- Brute Force  
+- DoS / DDoS  
+- Botnet activity  
+- Web application attacks  
+- Infiltration  
+- Benign traffic  
+
+The final model achieves high accuracy and stable performance across both validation and held-out test sets, making it suitable for real-time SOC environments.
 
 ---
+
+## Documentation Structure
+
+This Wiki provides high-level guidance for understanding how the system works:
+
+- **Environment Setup** — How to run the project in Google Colab  
+- **Dataset Overview** — What data is used and how it is structured  
+- **Dataset Loading & Verification** — Ensuring consistent input across all days  
+- **Preprocessing & Feature Engineering** — How raw flow data becomes structured ML features  
+- **Model Development** — Training, tuning, and evaluating the classifier  
+- **Elasticsearch Integration Pipeline** — Exporting predictions into an index  
+- **Kibana Dashboard Guide** — Building analyst-ready visualizations  
+- **Final Results & Evaluation** — Model performance and key findings  
+
+More detailed, technical write-ups (including full code explanations) appear in the `/Documentation` directory of the main repository.
+
+---
+
+## Team
+
+- **Sarah Steadham**  
+- **Juliana Garza**
+
+---
+
+## Quick Start (Colab)
+
+To begin working with the system:
+
+    git clone https://github.com/julianaagarza/CIS3370-FALL25-FINAL
+    cd CIS3370-FALL25-FINAL
+
+Open the notebooks inside the `/notebooks` directory and follow the Environment Setup page for required installations.
+
+---
+
+This project demonstrates how machine learning, data engineering, and SIEM tools can be combined to detect and visualize modern network threats in a structured, reproducible, and scalable manner.
 
