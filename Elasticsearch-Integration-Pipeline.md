@@ -61,3 +61,37 @@ To start the ingestion pipeline and simulate live traffic:
 2. Navigate to the project folder and run the script.
 3. Verify data is loading by: curl -X GET "localhost:9200/_cat/indices?v", or look for ids-traffic-live output in Kibana.
 
+---
+
+## 6. Additional Integration Capabilities
+
+Beyond the core ingestion flow, the architecture supports several extended use cases that enhance how analysts interact with the model’s output:
+
+● Batch Ingestion  
+The same inference and enrichment workflow can be applied to large historical datasets. This is useful when re-evaluating the model on older traffic or when performing retrospective threat hunting.
+
+● Real-Time Scoring  
+If connected to a live packet capture or flow-exporter (e.g., Zeek, Suricata, or a NetFlow/IPFIX exporter), the script can perform immediate inference and index results with only milliseconds of delay.
+
+● Alerting Support  
+Elasticsearch and Kibana both support conditional alerting. Once data is indexed, alerts can be triggered when:
+  - A specific attack type appears (e.g., SSH-Bruteforce)  
+  - Confidence values exceed a defined threshold  
+  - Malicious traffic volume spikes over time  
+
+● Version Tracking  
+Each indexed document can include model_version to help analysts verify which version of the model generated the result. This is particularly important as the pipeline evolves.
+
+---
+
+## 7. Why This Integration Matters
+
+Sending enriched prediction data into Elasticsearch transforms the model from an isolated classifier into a usable security tool. Analysts gain:
+
+● Full search capability across all predicted flows  
+● Time-series analysis for attack bursts  
+● Confidence-based filtering to prioritize high-certainty threats  
+● Visual insight through Kibana without touching the model directly  
+
+This integration is what enables the system to function as a practical SOC-facing detection pipeline rather than just an academic machine learning model.
+
