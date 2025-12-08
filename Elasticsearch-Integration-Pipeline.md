@@ -17,7 +17,7 @@ sequenceDiagram
     Python->>ES: 4. POST /ids-traffic-live/_doc
     ES-->>Python: 5. 201 Created (ACK)
     Kibana->>ES: 6. GET /ids-traffic-live/_search
-
+```
 ---
 
 * Design Decision: Python Shipper vs. Logstash 
