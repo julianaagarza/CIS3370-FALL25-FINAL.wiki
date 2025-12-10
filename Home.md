@@ -87,7 +87,6 @@ This Wiki provides high-level guidance for understanding how the system works:
 - **Model Development** — Training, tuning, and evaluating the classifier  
 - **Elasticsearch Integration Pipeline** — Exporting predictions into an index  
 - **Kibana Dashboard Guide** — Building analyst-ready visualizations  
-- **Final Results & Evaluation** — Model performance and key findings  
 
 More detailed, technical write-ups (including full code explanations) appear in the `/Documentation` directory of the main repository.
 
